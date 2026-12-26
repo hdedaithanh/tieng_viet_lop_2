@@ -130,9 +130,9 @@ window.TiengVietLop2Data = (function () {
         explanation: "Từ láy chỉ không khí vui tươi, nhộn nhịp là \"rộn ràng\".",
       },
       {
-        prompt: "Điền vần thích hợp vào chỗ chấm: \"con đư...ng\"",
-        options: ["ơ (con đường)", "ươ (con đường)", "ư (con đưng)", "o (con đoòng)"],
-        correctIndex: 1,
+        prompt: "Điền vần thích hợp vào chỗ chấm: \"con đ...\" (chỉ lối đi)",
+        options: ["ường (con đường)", "ườn (con đườn)", "ơng (con đơng)", "ưng (con đưng)"],
+        correctIndex: 0,
         explanation: "Tiếng \"đường\" có vần \"ương\": \"con đường\".",
       },
       {
