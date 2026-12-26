@@ -1725,9 +1725,120 @@ window.TiengVietLop2Data = (function () {
     ],
   };
 
-  function pickFromBank(bank, diff) {
-    const list = bank[diff] || bank.normal;
-    return buildShuffledQuestion(pick(list));
+  const recentKeys = new Set();
+
+  function rememberKey(key) {
+    recentKeys.add(key);
+    if (recentKeys.size > 60) {
+      const first = recentKeys.values().next().value;
+      recentKeys.delete(first);
+    }
+  }
+
+  function genDynamicSpelling() {
+    const pairs = [
+      ["sạch sẽ", "xạch xẽ"],
+      ["chia sẻ", "chia xẻ"],
+      ["trung thực", "chung thực"],
+      ["rộn ràng", "dộn dàng"],
+      ["long lanh", "nong nanh"],
+      ["dịu dàng", "rịu ràng"],
+      ["bằng lăng", "bằng năng"],
+      ["nghỉ ngơi", "nghĩ ngơi"],
+      ["sung sướng", "xung xướng"],
+      ["nỗ lực", "lỗ lực"],
+      ["trồng cây", "chồng cây"],
+      ["chăm chỉ", "trăm chỉ"],
+      ["trân trọng", "chân trọng"],
+      ["lắng nghe", "nắng nghe"],
+      ["giản dị", "dản dị"],
+      ["xinh đẹp", "sinh đẹp"],
+    ];
+    const picked = shuffle(pairs).slice(0, 4);
+    const askCorrect = Math.random() < 0.5;
+    if (askCorrect) {
+      const right = picked[0][0];
+      const wrongs = [picked[1][1], picked[2][1], picked[3][1]];
+      return buildShuffledQuestion({
+        prompt: `Từ nào dưới đây viết ĐÚNG chính tả? (Chọn 1 từ đúng)`,
+        options: [right, ...wrongs],
+        correctIndex: 0,
+        explanation: `"${right}" viết đúng chính tả; các từ còn lại đều sai âm đầu hoặc dấu thanh.`,
+      });
+    } else {
+      const wrong = picked[0][1];
+      const rights = [picked[1][0], picked[2][0], picked[3][0]];
+      return buildShuffledQuestion({
+        prompt: `Từ nào dưới đây viết SAI chính tả?`,
+        options: [wrong, ...rights],
+        correctIndex: 0,
+        explanation: `"${wrong}" viết sai chính tả (viết đúng phải là "${picked[0][0]}").`,
+      });
+    }
+  }
+
+  function genDynamicWordType() {
+    const groups = [
+      {
+        name: "từ chỉ đồ dùng học tập",
+        words: ["bút chì", "thước kẻ", "cục tẩy", "quyển vở", "cặp sách", "hộp bút", "bảng con", "phấn trắng"],
+      },
+      {
+        name: "từ chỉ hoạt động",
+        words: ["chạy bộ", "nhảy dây", "đọc sách", "viết bài", "tưới cây", "quét nhà", "múa hát", "vẽ tranh"],
+      },
+      {
+        name: "từ chỉ đặc điểm",
+        words: ["xinh đẹp", "chăm chỉ", "ngoan ngoãn", "cao lớn", "xanh biếc", "thơm ngát", "hiền lành", "dũng cảm"],
+      },
+    ];
+    const gIdx = Math.floor(Math.random() * groups.length);
+    const oIdx = (gIdx + 1 + Math.floor(Math.random() * 2)) % groups.length;
+    const same3 = shuffle(groups[gIdx].words).slice(0, 3);
+    const odd1 = pick(groups[oIdx].words);
+    return buildShuffledQuestion({
+      prompt: `Tìm từ KHÔNG cùng nhóm với các từ còn lại: "${[...same3, odd1].join(", ")}"`,
+      options: [odd1, ...same3],
+      correctIndex: 0,
+      explanation: `"${odd1}" là ${groups[oIdx].name}, còn 3 từ kia đều là ${groups[gIdx].name}.`,
+    });
+  }
+
+  function genDynamicAlphabet() {
+    const names = ["An", "Bình", "Chi", "Dũng", "Giang", "Hà", "Hùng", "Khoa", "Lan", "Mai", "Nam", "Oanh", "Phong", "Quân", "Trang"];
+    const picked = shuffle(names).slice(0, 4);
+    const sorted = picked.slice().sort((a, b) => a.localeCompare(b, "vi"));
+    const correctStr = sorted.join(", ");
+    const distractors = new Set();
+    while (distractors.size < 3) {
+      const s = shuffle(picked).join(", ");
+      if (s !== correctStr) distractors.add(s);
+    }
+    return buildShuffledQuestion({
+      prompt: `Xếp tên 4 bạn "${picked.join(", ")}" theo đúng thứ tự bảng chữ cái:`,
+      options: [correctStr, ...Array.from(distractors)],
+      correctIndex: 0,
+      explanation: `Xếp theo chữ cái đầu trong bảng chữ cái tiếng Việt ta được: ${correctStr}.`,
+    });
+  }
+
+  function pickFromBank(bank, diff, topicId) {
+    const all = [
+      ...(bank[diff] || []),
+      ...(bank.normal || []),
+      ...(bank.easy || []),
+      ...(bank.hard || []),
+    ];
+    // Ưu tiên câu động để mỗi lần làm đề mới có thêm câu hoàn toàn mới
+    if (topicId === "hk1-chinh-ta" && Math.random() < 0.45) return genDynamicSpelling();
+    if (topicId === "hk1-tu-loai" && Math.random() < 0.4) return genDynamicWordType();
+    if (topicId === "hk1-von-tu" && Math.random() < 0.4) return genDynamicAlphabet();
+
+    const fresh = all.filter((item) => !recentKeys.has(item.prompt + "|" + (item.passage || "")));
+    const pool = fresh.length > 0 ? fresh : bank[diff] || bank.normal;
+    const chosen = pick(pool);
+    rememberKey(chosen.prompt + "|" + (chosen.passage || ""));
+    return buildShuffledQuestion(chosen);
   }
 
   const TOPICS = [
@@ -1738,7 +1849,7 @@ window.TiengVietLop2Data = (function () {
       color: "#0F766E",
       title: "Chính tả & Phân biệt âm, vần",
       desc: "Phân biệt c/k, g/gh, ng/ngh, ch/tr, s/x, r/d/gi, l/n và dấu hỏi/ngã.",
-      generate: (d) => pickFromBank(TOPIC1_BANK, d),
+      generate: (d) => pickFromBank(TOPIC1_BANK, d, "hk1-chinh-ta"),
     },
     {
       id: "hk1-tu-loai",
@@ -1747,7 +1858,7 @@ window.TiengVietLop2Data = (function () {
       color: "#2563EB",
       title: "Từ loại: Sự vật, Hoạt động, Đặc điểm",
       desc: "Nhận diện từ chỉ người, vật, hoạt động và đặc điểm trong câu.",
-      generate: (d) => pickFromBank(TOPIC2_BANK, d),
+      generate: (d) => pickFromBank(TOPIC2_BANK, d, "hk1-tu-loai"),
     },
     {
       id: "hk1-mau-cau",
@@ -1756,7 +1867,7 @@ window.TiengVietLop2Data = (function () {
       color: "#7C3AED",
       title: "Mẫu câu & Dấu câu",
       desc: "Mẫu câu Ai là gì? Ai làm gì? Ai thế nào? và đặt dấu chấm, hỏi, phẩy.",
-      generate: (d) => pickFromBank(TOPIC3_BANK, d),
+      generate: (d) => pickFromBank(TOPIC3_BANK, d, "hk1-mau-cau"),
     },
     {
       id: "hk1-von-tu",
@@ -1765,7 +1876,7 @@ window.TiengVietLop2Data = (function () {
       color: "#D97706",
       title: "Vốn từ, Trái nghĩa & Bảng chữ cái",
       desc: "Từ cùng nghĩa, trái nghĩa, thành ngữ và sắp xếp tên theo bảng chữ cái.",
-      generate: (d) => pickFromBank(TOPIC4_BANK, d),
+      generate: (d) => pickFromBank(TOPIC4_BANK, d, "hk1-von-tu"),
     },
     {
       id: "hk1-doc-hieu",
@@ -1774,7 +1885,7 @@ window.TiengVietLop2Data = (function () {
       color: "#059669",
       title: "Đọc hiểu văn bản (Học kỳ 1)",
       desc: "Đọc đoạn văn, bài thơ ngắn để trả lời chi tiết và ý nghĩa bài học.",
-      generate: (d) => pickFromBank(TOPIC5_BANK, d),
+      generate: (d) => pickFromBank(TOPIC5_BANK, d, "hk1-doc-hieu"),
     },
     {
       id: "hk1-on-thi",
@@ -1783,7 +1894,7 @@ window.TiengVietLop2Data = (function () {
       color: "#EA580C",
       title: "Đề ôn thi Học kỳ 1 (Tổng hợp)",
       desc: "Tổng hợp đầy đủ các dạng bài thi HK1: chính tả, từ loại, mẫu câu, từ trái nghĩa và đọc hiểu.",
-      generate: (d) => pickFromBank(TOPIC1_BANK, d),
+      generate: (d) => pickFromBank(TOPIC1_BANK, d, "hk1-chinh-ta"),
     },
     {
       id: "hk2-chinh-ta-tu-ngu",
@@ -1792,7 +1903,7 @@ window.TiengVietLop2Data = (function () {
       color: "#DC2626",
       title: "Chính tả & Mở rộng vốn từ (HK2)",
       desc: "Từ ngữ về Tổ quốc, thiên nhiên, nghề nghiệp và tục ngữ quen thuộc.",
-      generate: (d) => pickFromBank(TOPIC6_BANK, d),
+      generate: (d) => pickFromBank(TOPIC6_BANK, d, "hk2-chinh-ta-tu-ngu"),
     },
     {
       id: "hk2-cau-tu-tu",
@@ -1801,7 +1912,7 @@ window.TiengVietLop2Data = (function () {
       color: "#0284C7",
       title: "Thời gian, Nơi chốn & So sánh",
       desc: "Câu hỏi Khi nào? Ở đâu? Để làm gì?, biện pháp so sánh và nhân hóa.",
-      generate: (d) => pickFromBank(TOPIC7_BANK, d),
+      generate: (d) => pickFromBank(TOPIC7_BANK, d, "hk2-cau-tu-tu"),
     },
     {
       id: "hk2-doc-hieu",
@@ -1810,7 +1921,7 @@ window.TiengVietLop2Data = (function () {
       color: "#4F46E5",
       title: "Đọc hiểu văn bản (Học kỳ 2)",
       desc: "Chuyện bốn mùa, Sơn Tinh Thủy Tinh, Bác Hồ, cây đa quê hương...",
-      generate: (d) => pickFromBank(TOPIC8_BANK, d),
+      generate: (d) => pickFromBank(TOPIC8_BANK, d, "hk2-doc-hieu"),
     },
   ];
 
@@ -1835,22 +1946,40 @@ window.TiengVietLop2Data = (function () {
       "hk2-doc-hieu": TOPIC8_BANK,
     }[topicId];
 
-    // Lấy tối đa từ mức đang chọn, nếu chưa đủ 10 câu thì bổ sung thêm từ mức bình thường/dễ để luôn đủ bộ câu hỏi không trùng lặp
-    const primary = shuffle((bank[difficulty] || []).slice());
-    const secondary = shuffle(
-      difficulty === "hard"
-        ? (bank.normal || []).slice()
-        : difficulty === "easy"
-        ? (bank.normal || []).slice()
-        : [...(bank.easy || []), ...(bank.hard || [])]
-    );
+    // Lấy ưu tiên các câu chưa xuất hiện ở lượt trước, kết hợp câu động mới
+    const allPool = [
+      ...(bank[difficulty] || []),
+      ...(bank.normal || []),
+      ...(bank.easy || []),
+      ...(bank.hard || []),
+    ];
+    const unseen = shuffle(allPool.filter((it) => !recentKeys.has(it.prompt + "|" + (it.passage || ""))));
+    const seenBefore = shuffle(allPool.filter((it) => recentKeys.has(it.prompt + "|" + (it.passage || ""))));
 
     const seen = new Set();
     const result = [];
-    for (const item of [...primary, ...secondary]) {
+
+    // Thêm 2-3 câu tạo tự động nếu là chủ đề có bộ sinh động
+    if (["hk1-chinh-ta", "hk1-tu-loai", "hk1-von-tu"].includes(topicId)) {
+      for (let d = 0; d < 3; d++) {
+        const dq =
+          topicId === "hk1-chinh-ta"
+            ? genDynamicSpelling()
+            : topicId === "hk1-tu-loai"
+            ? genDynamicWordType()
+            : genDynamicAlphabet();
+        if (!seen.has(dq.prompt)) {
+          seen.add(dq.prompt);
+          result.push({ ...dq, topicTitle: topic.title });
+        }
+      }
+    }
+
+    for (const item of [...unseen, ...seenBefore]) {
       const key = item.prompt + "|" + (item.passage || "");
       if (!seen.has(key)) {
         seen.add(key);
+        rememberKey(key);
         result.push({
           ...buildShuffledQuestion(item),
           topicTitle: topic.title,
@@ -1858,7 +1987,7 @@ window.TiengVietLop2Data = (function () {
         if (result.length >= count) break;
       }
     }
-    return result;
+    return shuffle(result);
   }
 
   function generateExamSet(semester, difficulty = "normal") {
