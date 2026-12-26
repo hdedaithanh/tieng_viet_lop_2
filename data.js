@@ -1777,6 +1777,15 @@ window.TiengVietLop2Data = (function () {
       generate: (d) => pickFromBank(TOPIC5_BANK, d),
     },
     {
+      id: "hk1-on-thi",
+      semester: 1,
+      icon: "🎯",
+      color: "#EA580C",
+      title: "Đề ôn thi Học kỳ 1 (Tổng hợp)",
+      desc: "Tổng hợp đầy đủ các dạng bài thi HK1: chính tả, từ loại, mẫu câu, từ trái nghĩa và đọc hiểu.",
+      generate: (d) => pickFromBank(TOPIC1_BANK, d),
+    },
+    {
       id: "hk2-chinh-ta-tu-ngu",
       semester: 2,
       icon: "🇻🇳",
@@ -1810,6 +1819,9 @@ window.TiengVietLop2Data = (function () {
   }
 
   function generatePracticeSet(topicId, count = 10, difficulty = "normal") {
+    if (topicId === "hk1-on-thi") {
+      return generateExamSet(1, difficulty);
+    }
     const topic = getTopicById(topicId);
     if (!topic) return [];
     const bank = {
